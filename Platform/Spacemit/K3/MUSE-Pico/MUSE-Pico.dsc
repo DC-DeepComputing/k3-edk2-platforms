@@ -29,6 +29,7 @@
 [SkuIds]
   0|DEFAULT
   1|COM260
+  2|FML13V05
 
 !include MdePkg/MdeLibs.dsc.inc
 !include Silicon/Spacemit/Spacemit.dsc.inc
@@ -132,6 +133,31 @@
   gSpacemitTokenSpaceGuid.PcdSdCardDetectActive|TRUE
 
   gSpacemitK3TokenSpaceGuid.PcdCtf2301Enable|TRUE
+
+[PcdsDynamicDefault.common.FML13V05]
+  # FML13V05 (DeepComputing laptop) hardware configuration
+  # no wired ethernet port on this board
+  gSpacemitK3TokenSpaceGuid.PcdGmacUseMask|0x00
+  # 4x Type-C (PortA DRD + PortB + PortC + PortD) + USB2 internal hub (BT/FG/CAM)
+  gSpacemitK3TokenSpaceGuid.PcdUsbHostEnableMask|0x1F
+  # USB2 host (controller 4) is HS-only hardware
+  gSpacemitK3TokenSpaceGuid.PcdUsbHostHsOnlyMask|0x10
+  # enable PCIe Port A (x4, WiFi) + Port E (pcie4_rc, phy5)
+  gSpacemitK3TokenSpaceGuid.PcdPcieHostEnableMask|0x11
+
+  # LCD configuration: eDP internal panel + DP1 via Type-C PortD (ANX7447)
+  gSpacemitTokenSpaceGuid.PcdDisplayConnectorsPriority.DisplayOrderCount|2
+  gSpacemitTokenSpaceGuid.PcdDisplayConnectorsPriority.DisplayOrder[0].Mode|DpuModeEdp
+  gSpacemitTokenSpaceGuid.PcdDisplayConnectorsPriority.DisplayOrder[0].DpuId|DPU0
+  gSpacemitTokenSpaceGuid.PcdDisplayConnectorsPriority.DisplayOrder[0].PinGroup|0
+  gSpacemitTokenSpaceGuid.PcdDisplayConnectorsPriority.DisplayOrder[1].Mode|DpuModeDp
+  gSpacemitTokenSpaceGuid.PcdDisplayConnectorsPriority.DisplayOrder[1].DpuId|DPU1
+  gSpacemitTokenSpaceGuid.PcdDisplayConnectorsPriority.DisplayOrder[1].PinGroup|1
+
+  # enable SD card support (DTS: cd-gpios = <&gpio 88 0>)
+  gSpacemitTokenSpaceGuid.PcdSdCardIsEnabled|TRUE
+  gSpacemitTokenSpaceGuid.PcdSdCardDetectGpioPin|88
+  gSpacemitTokenSpaceGuid.PcdSdCardDetectActive|TRUE
 
 [PcdsFeatureFlag.common]
   gSpacemitTokenSpaceGuid.PcdEscEnterBootMenu|FALSE
