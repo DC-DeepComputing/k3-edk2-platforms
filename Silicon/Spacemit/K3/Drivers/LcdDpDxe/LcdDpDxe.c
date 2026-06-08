@@ -574,6 +574,7 @@ DpReadTiming (
     Info->VsyncInvert    = 0;
     Info->InvertPixclock = 0;
     Info->PixclockFreq   = Timing.Pixelclock.Typ;
+    Info->PixFmtOut      = OUTFMT_RGB888;
     Info->Flags          = Timing.Flags;
 
     DEBUG (
