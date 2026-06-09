@@ -250,7 +250,7 @@ INF  Silicon/Spacemit/K3/Drivers/DpuDxe/DpuDxe.inf
 INF  Silicon/Spacemit/K3/Drivers/LcdDpDxe/LcdDpDxe.inf
 
 # boot logo
-# INF Silicon/Spacemit/Drivers/LogoDxe/LogoDxe.inf
+INF Silicon/Spacemit/Drivers/LogoDxe/LogoDxe.inf
 
 #
 # NVMe support (for PCIe NVMe storage)

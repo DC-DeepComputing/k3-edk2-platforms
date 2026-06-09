@@ -688,7 +688,7 @@
   Silicon/Spacemit/K3/Drivers/LcdDpDxe/LcdDpDxe.inf
 
   # boot logo
-  # Silicon/Spacemit/Drivers/LogoDxe/LogoDxe.inf
+  Silicon/Spacemit/Drivers/LogoDxe/LogoDxe.inf
 
   # PCIe support
   #
