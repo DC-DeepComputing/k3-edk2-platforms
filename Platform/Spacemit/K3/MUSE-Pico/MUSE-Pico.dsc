@@ -144,6 +144,8 @@
   gSpacemitK3TokenSpaceGuid.PcdUsbHostHsOnlyMask|0x10
   # enable PCIe Port A (x4, WiFi) + Port E (pcie4_rc, phy5)
   gSpacemitK3TokenSpaceGuid.PcdPcieHostEnableMask|0x11
+  # PCIe slot power GPIO
+  gSpacemitK3TokenSpaceGuid.PcdPcieSlotPowerGpio|41
 
   # LCD configuration: eDP internal panel + DP1 via Type-C PortD (ANX7447)
   gSpacemitTokenSpaceGuid.PcdDisplayConnectorsPriority.DisplayOrderCount|2

@@ -117,3 +117,6 @@
 
   # decide whether enable CTF2301
   gSpacemitK3TokenSpaceGuid.PcdCtf2301Enable|FALSE|BOOLEAN|0x30010005
+
+  # PCIe slot power GPIO (0 = no software control)
+  gSpacemitK3TokenSpaceGuid.PcdPcieSlotPowerGpio|0|UINT32|0x30010006

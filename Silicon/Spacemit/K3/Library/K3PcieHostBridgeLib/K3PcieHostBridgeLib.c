@@ -1558,6 +1558,23 @@ K3PcieHostBridgeLibConstructor (
   }
 
   //
+  // Pull PCIe slot power GPIO high before link training.
+  //
+  {
+    UINT32          SlotPowerGpio;
+    EMBEDDED_GPIO   *Gpio;
+
+    SlotPowerGpio = PcdGet32 (PcdPcieSlotPowerGpio);
+    if (SlotPowerGpio != 0) {
+      Status = gBS->LocateProtocol (&gEmbeddedGpioProtocolGuid, NULL, (VOID **)&Gpio);
+      if (!EFI_ERROR (Status) && (Gpio != NULL)) {
+        Gpio->Set (Gpio, (EMBEDDED_GPIO_PIN)SlotPowerGpio, GPIO_MODE_OUTPUT_1);
+        gBS->Stall (50000);
+      }
+    }
+  }
+
+  //
   // Determine per-board PCIe port enable from SKU-based PCD.
   // Store in local array instead of modifying Fixed PCD.
   //
