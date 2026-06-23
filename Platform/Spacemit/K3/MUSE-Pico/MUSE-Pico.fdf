@@ -178,6 +178,7 @@ INF  Silicon/RISC-V/ProcessorPkg/Universal/FdtDxe/FdtDxe.inf
 # system hardware module
 INF Silicon/Spacemit/K3/Drivers/ClockDxe/ClockDxe.inf
 INF Silicon/Spacemit/K3/Drivers/PinCtrlDxe/PinCtrlDxe.inf
+INF Silicon/Spacemit/K3/Drivers/EspiDxe/EspiDxe.inf
 
 # FDT fixup protocol
 INF Silicon/Spacemit/Drivers/FdtFixupDxe/FdtFixupDxe.inf
