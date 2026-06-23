@@ -66,6 +66,31 @@ STATIC CONST CLOCK_CONFIG  ModuleConfig[] = {
     }
   },
   {
+    //
+    // eSPI: APMU_ESPI_CLK_RES_CTRL bit layout
+    //   BIT0 MCLK reset-released, BIT1 MCLK gate, BIT2 SCLK reset-released,
+    //   BIT3 SCLK gate, bits[6:4] SCLK source mux (0 = pll2_20 = 20MHz),
+    //   BIT7 SCLK from internal source.
+    // Enable: gates + reset-release + internal 20MHz source (mux bits cleared).
+    //
+    "ESPI", 0x56CF439A, 2,
+    NULL,
+    {
+      {
+        PLL2_SW_CTRL_REG,
+        BIT4,
+        BIT4,
+        0
+      },
+      {
+        K3_ESPI_CLK_RES_CTRL,
+        BIT0 | BIT1 | BIT2 | BIT3 | BIT4 | BIT5 | BIT6 | BIT7,
+        BIT0 | BIT1 | BIT2 | BIT3 | BIT7,
+        0
+      }
+    }
+  },
+  {
     "SDH0", 0x9116AFED, 2,
     &Sdhc0ClockRateOps,
     {
