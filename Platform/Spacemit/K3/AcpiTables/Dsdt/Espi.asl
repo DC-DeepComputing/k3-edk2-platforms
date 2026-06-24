@@ -1,5 +1,6 @@
 /** @file
-  eSPI host controller bridge (parent scope for the Embedded Controller).
+  eSPI host controller bridge (parent scope for the Embedded Controller
+  and the 8042-compatible PS/2 Keyboard Controller).
 
   Copyright (c) 2026, SpacemiT Co., Ltd. All rights reserved.<BR>
 
@@ -65,5 +66,32 @@ Scope (_SB)
         Package (2) { "flash-channel-enable", 1 }
       }
     })
+
+    //
+    // PS/2 Keyboard Controller (8042-compatible KBC).
+    //
+    // IO resources 0x0060 (data) and 0x0064 (cmd/status) are routed
+    // through the eSPI host I/O window and translated to logic_pio
+    // logical addresses by the eSPI parent driver before the child
+    // platform_device is created.
+    //
+    // The "espi-vw-irq" _DSD property tells the spacemit-k3-kbc serio
+    // driver which eSPI VW SERIRQ line carries the KBC OBF (output-buffer-
+    // full) interrupt: SERIRQ 1 is the standard PC keyboard interrupt.
+    //
+    Device (KBC0) {
+      Name (_HID, EISAID ("PNP0303"))   // Standard 101/102-Key Keyboard
+      Name (_UID, 0)
+      Name (_CRS, ResourceTemplate () {
+        IO (Decode16, 0x0060, 0x0060, 0x01, 0x01)   // Data port
+        IO (Decode16, 0x0064, 0x0064, 0x01, 0x01)   // Command/status port
+      })
+      Name (_DSD, Package () {
+        ToUUID ("daffd814-6eba-4d8c-8a91-bc9bbf4aa301"),
+        Package () {
+          Package (2) { "espi-vw-irq", 1 }   // VW SERIRQ 1 = KBC OBF
+        }
+      })
+    }
   }
 }
