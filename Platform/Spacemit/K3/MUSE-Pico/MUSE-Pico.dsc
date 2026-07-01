@@ -748,6 +748,7 @@
       NULL|Silicon/Spacemit/Applications/I2cTool/I2cCmd.inf
       NULL|Silicon/Spacemit/Applications/EepromTool/EepromCmd.inf
       NULL|Silicon/Spacemit/Applications/TlvTool/TlvCmd.inf
+      NULL|Silicon/Spacemit/Applications/EspiTool/EspiCmd.inf
 #!if $(NETWORK_IP6_ENABLE) == TRUE
 #      NULL|ShellPkg/Library/UefiShellNetwork2CommandsLib/UefiShellNetwork2CommandsLib.inf
 #!endif
