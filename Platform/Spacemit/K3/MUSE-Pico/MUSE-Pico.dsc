@@ -45,6 +45,7 @@
 [LibraryClasses.common]
   PlatformBootManagerLib|Silicon/Spacemit/Library/PlatformBootManagerLib/PlatformBootManagerLib.inf
   BoardPinctrlMapLib|Platform/Spacemit/K3/MUSE-Pico/Library/BoardPinctrlMapLib/BoardPinctrlMapLib.inf
+  EcLib|Silicon/Spacemit/K3/Library/EcLib/EcLib.inf
 
   NetLib|NetworkPkg/Library/DxeNetLib/DxeNetLib.inf
   ResetSystemLib|Silicon/Spacemit/K3/Library/ResetSystemLib/ResetSystemLib.inf
