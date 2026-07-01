@@ -1,0 +1,34 @@
+## @file
+#  SpacemiT K3 Embedded Controller DXE driver.
+#
+#  Copyright (c) 2026, SpacemiT Co., Ltd. All rights reserved.
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION    = 0x0001001A
+  BASE_NAME      = SpacemitK3EcDxe
+  FILE_GUID      = 3A7B1C4E-9F20-4D58-A3C6-1B8E5D072F94
+  MODULE_TYPE    = DXE_DRIVER
+  VERSION_STRING = 1.0
+  ENTRY_POINT    = EcDxeEntryPoint
+
+[Sources]
+  EcDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  Silicon/Spacemit/SpacemitPkg.dec
+  Silicon/Spacemit/K3/K3.dec
+
+[LibraryClasses]
+  DebugLib
+  UefiBootServicesTableLib
+  UefiDriverEntryPoint
+  EcLib
+
+[Protocols]
+  gSpacemitK3EspiProtocolGuid    ## UNDEFINED
+
+[Depex]
+  gSpacemitK3EspiProtocolGuid
