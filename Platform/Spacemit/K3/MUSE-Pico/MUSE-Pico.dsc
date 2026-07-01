@@ -634,6 +634,7 @@
   Silicon/Spacemit/K3/Drivers/ClockDxe/ClockDxe.inf
   Silicon/Spacemit/K3/Drivers/PinCtrlDxe/PinCtrlDxe.inf
   Silicon/Spacemit/K3/Drivers/EspiDxe/EspiDxe.inf
+  Silicon/Spacemit/K3/Drivers/EcDxe/EcDxe.inf
 
   #
   # Firmware Volume Block service
