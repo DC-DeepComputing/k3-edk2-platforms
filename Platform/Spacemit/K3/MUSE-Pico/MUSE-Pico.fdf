@@ -180,6 +180,8 @@ INF Silicon/Spacemit/K3/Drivers/ClockDxe/ClockDxe.inf
 INF Silicon/Spacemit/K3/Drivers/PinCtrlDxe/PinCtrlDxe.inf
 INF Silicon/Spacemit/K3/Drivers/EspiDxe/EspiDxe.inf
 INF Silicon/Spacemit/K3/Drivers/EcDxe/EcDxe.inf
+INF Silicon/Spacemit/K3/Drivers/EspiSioDxe/EspiSioDxe.inf
+INF MdeModulePkg/Bus/Isa/Ps2KeyboardDxe/Ps2KeyboardDxe.inf
 
 # FDT fixup protocol
 INF Silicon/Spacemit/Drivers/FdtFixupDxe/FdtFixupDxe.inf

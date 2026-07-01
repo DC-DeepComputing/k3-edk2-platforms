@@ -635,6 +635,11 @@
   Silicon/Spacemit/K3/Drivers/PinCtrlDxe/PinCtrlDxe.inf
   Silicon/Spacemit/K3/Drivers/EspiDxe/EspiDxe.inf
   Silicon/Spacemit/K3/Drivers/EcDxe/EcDxe.inf
+  Silicon/Spacemit/K3/Drivers/EspiSioDxe/EspiSioDxe.inf
+  MdeModulePkg/Bus/Isa/Ps2KeyboardDxe/Ps2KeyboardDxe.inf {
+    <LibraryClasses>
+      IoLib|Silicon/Spacemit/K3/Library/EspiIoLib/EspiIoLib.inf
+  }
 
   #
   # Firmware Volume Block service
