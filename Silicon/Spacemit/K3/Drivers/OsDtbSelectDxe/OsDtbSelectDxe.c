@@ -384,11 +384,13 @@ GetBootCurrentFilePath (
   OUT EFI_DEVICE_PATH_PROTOCOL  **FilePath
   )
 {
-  EFI_STATUS  Status;
-  UINT16      *BootCurrent;
-  UINTN       BootCurrentSize;
-  CHAR16      BootOptionName[9];
+  EFI_STATUS                    Status;
+  UINT16                        *BootCurrent;
+  UINTN                         BootCurrentSize;
+  CHAR16                        BootOptionName[9];
   EFI_BOOT_MANAGER_LOAD_OPTION  BootOption;
+  VOID                          *FileBuffer;
+  UINTN                         FileSize;
 
   if (FilePath == NULL) {
     return EFI_INVALID_PARAMETER;
@@ -397,6 +399,8 @@ GetBootCurrentFilePath (
   *FilePath       = NULL;
   BootCurrent     = NULL;
   BootCurrentSize = 0;
+  FileBuffer      = NULL;
+  FileSize        = 0;
   ZeroMem (&BootOption, sizeof (BootOption));
 
   Status = GetVariable2 (
@@ -425,18 +429,33 @@ GetBootCurrentFilePath (
     goto Exit;
   }
 
-  *FilePath = DuplicateDevicePath (BootOption.FilePath);
-  if (*FilePath == NULL) {
-    Status = EFI_OUT_OF_RESOURCES;
-  } else if (!IsDevicePathValid (*FilePath, 0)) {
-    FreePool (*FilePath);
-    *FilePath = NULL;
-    Status = EFI_COMPROMISED_DATA;
-  } else {
-    Status = EFI_SUCCESS;
+  // Expand short-form Boot#### paths exactly as the boot manager does and
+  // return the first valid EFI image path. This keeps the DTB tied to the
+  // same filesystem from which GRUB will actually be loaded.
+  FileBuffer = EfiBootManagerGetLoadOptionBuffer (
+                 BootOption.FilePath,
+                 FilePath,
+                 &FileSize
+                 );
+  if ((FileBuffer == NULL) || (*FilePath == NULL)) {
+    Status = EFI_NOT_FOUND;
+    goto Exit;
   }
 
+  if (!IsDevicePathValid (*FilePath, 0)) {
+    FreePool (*FilePath);
+    *FilePath = NULL;
+    Status    = EFI_COMPROMISED_DATA;
+    goto Exit;
+  }
+
+  Status = EFI_SUCCESS;
+
 Exit:
+  if (FileBuffer != NULL) {
+    FreePool (FileBuffer);
+  }
+
   EfiBootManagerFreeLoadOption (&BootOption);
 
   if (BootCurrent != NULL) {
@@ -486,7 +505,6 @@ LoadOsDtbFromBootCurrent (
   )
 {
   EFI_STATUS                Status;
-  EFI_STATUS                ConnectStatus;
   EFI_DEVICE_PATH_PROTOCOL  *FilePath;
   EFI_DEVICE_PATH_PROTOCOL  *Remaining;
   EFI_HANDLE                Handle;
@@ -505,11 +523,6 @@ LoadOsDtbFromBootCurrent (
   }
 
   Remaining = FilePath;
-  ConnectStatus = EfiBootManagerConnectDevicePath (FilePath, NULL);
-  if (EFI_ERROR (ConnectStatus)) {
-    DEBUG ((DEBUG_WARN, "%a: cannot fully connect BootCurrent device path (%r)\n", __func__, ConnectStatus));
-  }
-
   Status = gBS->LocateDevicePath (
                   &gEfiSimpleFileSystemProtocolGuid,
                   &Remaining,

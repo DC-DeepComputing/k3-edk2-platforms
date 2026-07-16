@@ -262,7 +262,7 @@ UpdateMacAddr (
 }
 
 STATIC
-VOID
+INT32
 UpdateMemoryNode (
   IN VOID  *Fdt
   )
@@ -287,6 +287,7 @@ UpdateMemoryNode (
         Ret = fdt_del_node (Fdt, Offset);
         if (Ret < 0) {
           DEBUG ((DEBUG_WARN, "Delete memory node %a fail(%a).\n", NodeName, fdt_strerror (Ret)));
+          return Ret;
         }
 
         Deleted = (Ret == 0);
@@ -310,10 +311,15 @@ UpdateMemoryNode (
       SetMem (MemoryInfo, sizeof (MemoryInfo), 0);
       AsciiSPrint (MemoryInfo, sizeof (MemoryInfo), "memory@%lx", MemBase);
       Offset = fdt_add_subnode (Fdt, 0, MemoryInfo);
+      if (Offset < 0) {
+        DEBUG ((DEBUG_WARN, "Add memory node %a fail(%a).\n", MemoryInfo, fdt_strerror (Offset)));
+        return Offset;
+      }
+
       Ret    = fdt_setprop (Fdt, Offset, "device_type", "memory", sizeof ("memory"));
       if (Ret < 0) {
         DEBUG ((DEBUG_WARN, "Set device_type fail(%a).\n", fdt_strerror (Ret)));
-        break;
+        return Ret;
       }
 
       SetMem (MemoryInfo, sizeof (MemoryInfo), 0);
@@ -322,13 +328,15 @@ UpdateMemoryNode (
       Ret = fdt_setprop (Fdt, Offset, "reg", MemoryInfo, Length);
       if (Ret < 0) {
         DEBUG ((DEBUG_WARN, "Set reg fail(%a).\n", fdt_strerror (Ret)));
-        break;
+        return Ret;
       }
     }
 
     Hob.Raw = GET_NEXT_HOB (Hob);
     Hob.Raw = GetNextHob (EFI_HOB_TYPE_RESOURCE_DESCRIPTOR, Hob.Raw);
   }
+
+  return 0;
 }
 
 /**
@@ -337,7 +345,7 @@ UpdateMemoryNode (
   walk properties and child nodes ourselves.
 **/
 STATIC
-VOID
+INT32
 DuplicateSubtree (
   IN CONST VOID  *SrcFdt,
   IN INT32       SrcNode,
@@ -352,15 +360,16 @@ DuplicateSubtree (
   CONST VOID   *PropVal;
   CONST CHAR8  *PropName;
   INT32        PropLen;
+  INT32        Ret;
 
   NodeName = fdt_get_name (SrcFdt, SrcNode, NULL);
   if (NodeName == NULL) {
-    return;
+    return -FDT_ERR_BADSTRUCTURE;
   }
 
   // Try to find an existing node first, otherwise create one.
   DstNode = fdt_subnode_offset (DstFdt, DstParent, NodeName);
-  if (DstNode < 0) {
+  if (DstNode == -FDT_ERR_NOTFOUND) {
     DstNode = fdt_add_subnode (DstFdt, DstParent, NodeName);
     if (DstNode < 0) {
       DEBUG ((
@@ -369,29 +378,39 @@ DuplicateSubtree (
         NodeName,
         fdt_strerror (DstNode)
         ));
-      return;
+      return DstNode;
     }
+  } else if (DstNode < 0) {
+    return DstNode;
   }
 
   // Copy all properties of this node.
   fdt_for_each_property_offset (Prop, SrcFdt, SrcNode) {
     PropVal = fdt_getprop_by_offset (SrcFdt, Prop, &PropName, &PropLen);
     if ((PropVal != NULL) && (PropLen >= 0)) {
-      if (fdt_setprop (DstFdt, DstNode, PropName, PropVal, PropLen) < 0) {
+      Ret = fdt_setprop (DstFdt, DstNode, PropName, PropVal, PropLen);
+      if (Ret < 0) {
         DEBUG ((
           DEBUG_WARN,
-          "DuplicateSubtree: fail to copy prop '%a' (len=%d)\n",
+          "DuplicateSubtree: fail to copy prop '%a' (len=%d, %a)\n",
           PropName,
-          PropLen
+          PropLen,
+          fdt_strerror (Ret)
           ));
+        return Ret;
       }
     }
   }
 
   // Recurse into child nodes.
   fdt_for_each_subnode (Child, SrcFdt, SrcNode) {
-    DuplicateSubtree (SrcFdt, Child, DstFdt, DstNode);
+    Ret = DuplicateSubtree (SrcFdt, Child, DstFdt, DstNode);
+    if (Ret < 0) {
+      return Ret;
+    }
   }
+
+  return 0;
 }
 
 STATIC
@@ -824,7 +843,7 @@ ReservedMemorySubnodeOverlaps (
   "SpacemiT EDK II", 2026-06-24).
 **/
 STATIC
-VOID
+INT32
 UpdateReservedMemory (
   IN VOID  *Fdt
   )
@@ -846,17 +865,24 @@ UpdateReservedMemory (
 
   SrcFdt = mOriginalFdt;
   if ((SrcFdt == NULL) || (SrcFdt == Fdt)) {
-    return;
+    return 0;
   }
 
-  if (fdt_check_header ((VOID *)SrcFdt) != 0) {
-    return;
+  Ret = fdt_check_header ((VOID *)SrcFdt);
+  if (Ret != 0) {
+    return Ret;
   }
 
   SrcRoot = fdt_path_offset (SrcFdt, "/");
   SrcRsv  = fdt_path_offset (SrcFdt, "/reserved-memory");
   if ((SrcRoot < 0) || (SrcRsv < 0)) {
-    return;
+    return 0;
+  }
+
+  Na = fdt_address_cells (SrcFdt, SrcRsv);
+  Ns = fdt_size_cells (SrcFdt, SrcRsv);
+  if ((Na < 1) || (Ns < 1)) {
+    return -FDT_ERR_BADNCELLS;
   }
 
   DstRsv = fdt_path_offset (Fdt, "/reserved-memory");
@@ -869,19 +895,29 @@ UpdateReservedMemory (
         "UpdateReservedMemory: cannot create /reserved-memory (%a)\n",
         fdt_strerror (DstRsv)
         ));
-      return;
+      return DstRsv;
     }
 
     DstRsvCreated = TRUE;
-    Na = fdt_address_cells (SrcFdt, SrcRoot);
-    Ns = fdt_size_cells (SrcFdt, SrcRoot);
-    if ((Na < 0) || (Ns < 0)) {
-      return;
+    Ret = fdt_setprop_empty (Fdt, DstRsv, "ranges");
+    if (Ret < 0) {
+      return Ret;
     }
 
-    fdt_setprop_empty (Fdt, DstRsv, "ranges");
-    fdt_setprop_u32 (Fdt, DstRsv, "#address-cells", (UINT32)Na);
-    fdt_setprop_u32 (Fdt, DstRsv, "#size-cells", (UINT32)Ns);
+    Ret = fdt_setprop_u32 (Fdt, DstRsv, "#address-cells", (UINT32)Na);
+    if (Ret < 0) {
+      return Ret;
+    }
+
+    Ret = fdt_setprop_u32 (Fdt, DstRsv, "#size-cells", (UINT32)Ns);
+    if (Ret < 0) {
+      return Ret;
+    }
+  } else if ((fdt_address_cells (Fdt, DstRsv) != Na) ||
+             (fdt_size_cells (Fdt, DstRsv) != Ns))
+  {
+    DEBUG ((DEBUG_ERROR, "UpdateReservedMemory: incompatible reserved-memory cell sizes\n"));
+    return -FDT_ERR_BADNCELLS;
   }
 
   fdt_for_each_property_offset (Prop, SrcFdt, SrcRsv) {
@@ -896,6 +932,7 @@ UpdateReservedMemory (
             PropName,
             fdt_strerror (Ret)
             ));
+          return Ret;
         }
       }
     }
@@ -922,7 +959,10 @@ UpdateReservedMemory (
       continue;
     }
 
-    DuplicateSubtree (SrcFdt, Child, Fdt, DstRsv);
+    Ret = DuplicateSubtree (SrcFdt, Child, Fdt, DstRsv);
+    if (Ret < 0) {
+      return Ret;
+    }
   }
 
   for (I = 0; ; I++) {
@@ -957,6 +997,7 @@ UpdateReservedMemory (
           Size,
           fdt_strerror (Ret)
           ));
+        return Ret;
       }
     }
   }
@@ -965,6 +1006,8 @@ UpdateReservedMemory (
     DEBUG_INFO,
     "UpdateReservedMemory: merged OpenSBI reservations into target DTB\n"
     ));
+
+  return 0;
 }
 
 STATIC
@@ -993,12 +1036,30 @@ EFIFdtUpdate (
   UpdateSerialNumber (Fdt);
   UpdatePartNumber (Fdt);
   UpdateMacAddr (Fdt);
-  UpdateMemoryNode (Fdt);
-  UpdateReservedMemory (Fdt);
+
+  Error = UpdateMemoryNode (Fdt);
+  if (Error < 0) {
+    goto FdtUpdateError;
+  }
+
+  Error = UpdateReservedMemory (Fdt);
+  if (Error < 0) {
+    goto FdtUpdateError;
+  }
+
   UpdatePlatformInfo (Fdt);
 
   *DtbSize = (UINTN)fdt_totalsize (Fdt);
   return EFI_SUCCESS;
+
+FdtUpdateError:
+  DEBUG ((DEBUG_ERROR, "Device Tree fixup failed (%a)\n", fdt_strerror (Error)));
+  if (Error == -FDT_ERR_NOSPACE) {
+    *DtbSize += 0x10000;
+    return EFI_BUFFER_TOO_SMALL;
+  }
+
+  return EFI_DEVICE_ERROR;
 }
 
 STATIC
