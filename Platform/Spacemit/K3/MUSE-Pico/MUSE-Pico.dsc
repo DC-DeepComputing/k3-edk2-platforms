@@ -796,7 +796,7 @@
       FdtLib|EmbeddedPkg/Library/FdtLib/FdtLib.inf
   }
 
-  # Select the matching Linux OS DTB for generic installers at ReadyToBoot.
+  # Select the matching Linux OS DTB from boot media at ReadyToBoot.
   Silicon/Spacemit/K3/Drivers/OsDtbSelectDxe/OsDtbSelectDxe.inf {
     <LibraryClasses>
       #

@@ -1,5 +1,5 @@
 ## @file
-#  Install the matching Linux OS DTB at ReadyToBoot.
+#  Install the matching Linux OS DTB from boot media at ReadyToBoot.
 #
 #  SPDX-License-Identifier: BSD-2-Clause-Patent
 ##
@@ -17,6 +17,7 @@
 
 [Packages]
   EmbeddedPkg/EmbeddedPkg.dec
+  MdeModulePkg/MdeModulePkg.dec
   MdePkg/MdePkg.dec
   Silicon/Spacemit/SpacemitPkg.dec
 
@@ -24,19 +25,23 @@
   BaseLib
   BaseMemoryLib
   DebugLib
-  DxeServicesLib
+  DevicePathLib
   FdtLib
   MemoryAllocationLib
+  UefiBootManagerLib
   UefiBootServicesTableLib
   UefiDriverEntryPoint
   UefiLib
 
 [Guids]
   gEfiEventReadyToBootGuid                    ## CONSUMES
+  gEfiFileInfoGuid                            ## CONSUMES
   gFdtTableGuid                               ## CONSUMES
+  gEfiGlobalVariableGuid                      ## CONSUMES
 
 [Protocols]
   gEfiFdtFixupProtocolGuid                    ## CONSUMES
+  gEfiSimpleFileSystemProtocolGuid            ## CONSUMES
 
 [Depex]
   gEfiFdtFixupProtocolGuid

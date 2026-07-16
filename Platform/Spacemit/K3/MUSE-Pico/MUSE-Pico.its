@@ -154,6 +154,26 @@
                 algo = "crc32";
             };
         };
+
+        fdt_14 {
+            description = "k3_com260_ifx2.dtb";
+            type = "flat_dt";
+            compression = "lzo";
+            data = /incbin/("./K3BoardDtbs/k3_com260_ifx2.dtb.lzo");
+            hash-1 {
+                algo = "crc32";
+            };
+        };
+
+        fdt_15 {
+            description = "k3_com260_tq.dtb";
+            type = "flat_dt";
+            compression = "lzo";
+            data = /incbin/("./K3BoardDtbs/k3_com260_tq.dtb.lzo");
+            hash-1 {
+                algo = "crc32";
+            };
+        };
     };
 
     configurations {
@@ -234,6 +254,18 @@
             description = "k3_com260_ifx";
             loadables = "uefi";
             fdt = "fdt_13";
+        };
+
+        conf_14 {
+            description = "k3_com260_ifx2";
+            loadables = "uefi";
+            fdt = "fdt_14";
+        };
+
+        conf_15 {
+            description = "k3_com260_tq";
+            loadables = "uefi";
+            fdt = "fdt_15";
         };
     };
 };
