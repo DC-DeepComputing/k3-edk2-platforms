@@ -109,6 +109,27 @@ def FindFile(directory, target):
     LogAlways('File %s not found in %s' % (target, directory))
     return None
 
+def ResolveIncludeBinFile(file_name, board):
+    file_path = NormalizePath((gWorkspace, file_name))
+    if os.path.isfile(file_path):
+        return file_path
+
+    base_name = os.path.basename(file_name)
+    if base_name.lower().endswith('.fd'):
+        candidates = glob.glob(
+            NormalizePath((gWorkspace, 'Build', board, '*_*', 'FV', base_name))
+            )
+        candidates = [candidate for candidate in candidates if os.path.isfile(candidate)]
+        if candidates:
+            return max(candidates, key=os.path.getmtime)
+
+        Error (
+            'Firmware FD %s not found under current Build/%s/*/FV; '
+            'refusing workspace-wide fallback for .fd include' % (base_name, board)
+            )
+
+    return FindFile(gWorkspace, base_name)
+
 def GetPlatformConfig(config_file):
     """ Reads the platform specific config file
 
@@ -184,8 +205,7 @@ def BuildFitImage (config_dict):
     # find file in its and copy it to fit image directory
     for file_name in file_list:
         new_file_path = NormalizePath((fit_path, os.path.dirname(file_name)))
-        file_name = os.path.basename(file_name)
-        file_path = FindFile(gWorkspace, file_name)
+        file_path = ResolveIncludeBinFile(file_name, board)
         if file_path:
             CreateDirectory(new_file_path)
             Copy(file_path, new_file_path)
