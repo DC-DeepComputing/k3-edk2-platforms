@@ -182,6 +182,29 @@ INF Silicon/Spacemit/K3/Drivers/PinCtrlDxe/PinCtrlDxe.inf
 # FDT fixup protocol
 INF Silicon/Spacemit/Drivers/FdtFixupDxe/FdtFixupDxe.inf
 
+# Linux OS DTB selection for generic installers
+INF Silicon/Spacemit/K3/Drivers/OsDtbSelectDxe/OsDtbSelectDxe.inf
+
+# OsDtbs is a generated staging directory, not a tracked source directory.
+# The top-level build wrapper creates it from uefi/linux-6.18 before EDK2
+# build starts, and removes it after edk2.itb is produced. Keep the RAW section
+# order in sync with OsDtbSelectDxe mK3OsDtbEntries[].SectionIndex.
+FILE FREEFORM = bfba5463-e775-4ace-b4b9-dcc4186e7367 {
+  SECTION RAW = Platform/Spacemit/K3/MUSE-Pico/OsDtbs/k3_fpga_1x1.dtb
+  SECTION RAW = Platform/Spacemit/K3/MUSE-Pico/OsDtbs/k3_evb.dtb
+  SECTION RAW = Platform/Spacemit/K3/MUSE-Pico/OsDtbs/k3_deb1.dtb
+  SECTION RAW = Platform/Spacemit/K3/MUSE-Pico/OsDtbs/k3_com260.dtb
+  SECTION RAW = Platform/Spacemit/K3/MUSE-Pico/OsDtbs/k3-deepcomputing-fml13v05.dtb
+  SECTION RAW = Platform/Spacemit/K3/MUSE-Pico/OsDtbs/k3_com260_kit_v02.dtb
+  SECTION RAW = Platform/Spacemit/K3/MUSE-Pico/OsDtbs/k3_gemini_c0.dtb
+  SECTION RAW = Platform/Spacemit/K3/MUSE-Pico/OsDtbs/k3_gemini_c1.dtb
+  SECTION RAW = Platform/Spacemit/K3/MUSE-Pico/OsDtbs/k3_evb2-1.dtb
+  SECTION RAW = Platform/Spacemit/K3/MUSE-Pico/OsDtbs/k3_evb2-2.dtb
+  SECTION RAW = Platform/Spacemit/K3/MUSE-Pico/OsDtbs/k3-pico-itx.dtb
+  SECTION RAW = Platform/Spacemit/K3/MUSE-Pico/OsDtbs/k3_BS01DCMA.dtb
+  SECTION RAW = Platform/Spacemit/K3/MUSE-Pico/OsDtbs/k3_com260_ifx.dtb
+}
+
 #
 # Firmware Volume Block service
 #

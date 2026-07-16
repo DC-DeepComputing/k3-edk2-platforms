@@ -1,0 +1,42 @@
+## @file
+#  Install the matching Linux OS DTB at ReadyToBoot.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001B
+  BASE_NAME                      = SpacemitK3OsDtbSelectDxe
+  FILE_GUID                      = 953ded8f-d672-4130-a9de-979c8ffbd6af
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = OsDtbSelectDxeEntryPoint
+
+[Sources]
+  OsDtbSelectDxe.c
+
+[Packages]
+  EmbeddedPkg/EmbeddedPkg.dec
+  MdePkg/MdePkg.dec
+  Silicon/Spacemit/SpacemitPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  DebugLib
+  DxeServicesLib
+  FdtLib
+  MemoryAllocationLib
+  UefiBootServicesTableLib
+  UefiDriverEntryPoint
+  UefiLib
+
+[Guids]
+  gEfiEventReadyToBootGuid                    ## CONSUMES
+  gFdtTableGuid                               ## CONSUMES
+
+[Protocols]
+  gEfiFdtFixupProtocolGuid                    ## CONSUMES
+
+[Depex]
+  gEfiFdtFixupProtocolGuid
