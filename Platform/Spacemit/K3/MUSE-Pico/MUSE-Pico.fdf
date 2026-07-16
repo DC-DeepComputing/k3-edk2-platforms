@@ -182,6 +182,12 @@ INF Silicon/Spacemit/K3/Drivers/PinCtrlDxe/PinCtrlDxe.inf
 # FDT fixup protocol
 INF Silicon/Spacemit/Drivers/FdtFixupDxe/FdtFixupDxe.inf
 
+# Linux OS DTB selection for generic installers.
+# The selector reads /dtb/spacemit/<board>.dtb from the boot media instead of
+# embedding Linux DTBs in the firmware volume, so the DTB stays paired with the
+# Ubuntu installer/kernel image.
+INF Silicon/Spacemit/K3/Drivers/OsDtbSelectDxe/OsDtbSelectDxe.inf
+
 #
 # Firmware Volume Block service
 #

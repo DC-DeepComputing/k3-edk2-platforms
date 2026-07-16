@@ -796,6 +796,19 @@
       FdtLib|EmbeddedPkg/Library/FdtLib/FdtLib.inf
   }
 
+  # Select the matching Linux OS DTB from boot media at ReadyToBoot.
+  Silicon/Spacemit/K3/Drivers/OsDtbSelectDxe/OsDtbSelectDxe.inf {
+    <LibraryClasses>
+      #
+      # TODO:
+      #   Remove this EmbeddedPkg/Library/FdtLib/FdtLib.inf declaration after
+      #   edk2 repository is updated to a version newer than edk2-stable202505,
+      #   since this EmbeddedPkg FdtLib has been replaced with MdePkg BaseFdtLib
+      #   in https://github.com/tianocore/edk2/pull/10968.
+      #
+      FdtLib|EmbeddedPkg/Library/FdtLib/FdtLib.inf
+  }
+
   #
   # Firmware update
   #
