@@ -168,7 +168,12 @@
 			compatible = "riscv,rpmi-system-suspend";
 			mboxes = <&rpmi_shmem_mbox 4>;
 			riscv,sbi-mpxy-channel-id = <4>;
-			status = "okay";
+			/*
+			 * The EDK2 firmware DTB is consumed by OpenSBI before
+			 * the RPMI peer readiness contract is guaranteed. Keep
+			 * system suspend out of the early firmware init path.
+			 */
+			status = "disabled";
 		};
 
 		rpmi_mpxy_hsm: rpmi-mpxy-hsm@0 {
@@ -203,7 +208,12 @@
 			compatible = "riscv,rpmi-system-reset";
 			mboxes = <&rpmi_shmem_mbox 3>;
 			riscv,sbi-mpxy-channel-id = <3>;
-			status = "okay";
+			/*
+			 * Avoid early OpenSBI reset-driver discovery through
+			 * RPMI. Reset support can be re-enabled once mailbox
+			 * readiness is defined for the firmware boot phase.
+			 */
+			status = "disabled";
 		};
 
 		uart0: uart@d4017000 {
