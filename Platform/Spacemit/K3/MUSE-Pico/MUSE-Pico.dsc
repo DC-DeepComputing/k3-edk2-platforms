@@ -164,8 +164,18 @@
 
 [PcdsFeatureFlag.common]
   gSpacemitTokenSpaceGuid.PcdEscEnterBootMenu|FALSE
+  #
+  # eSPI-backed 8042 KBC: bare port reads can briefly return 0xFF (NO_RSP /
+  # floating) which stock Ps2Keyboard presence-detect treats as
+  # EFI_P_EC_NOT_DETECTED (C4D1). FastPS2 skips that probe and the long
+  # controller self-test path; EspiSioDxe preflight already did AA/CCB.
+  #
+  gEfiMdeModulePkgTokenSpaceGuid.PcdPs2KbdExtendedVerification|FALSE
 
 [PcdsFixedAtBuild.common]
+  # Skip 0xFF PARE|TIM "no KBC" false-negative on eSPI I/O window.
+  gEfiMdeModulePkgTokenSpaceGuid.PcdFastPS2Detection|TRUE
+
   # Definition of RISC-V Hart
   gUefiRiscVPlatformPkgTokenSpaceGuid.PcdHartCount|16
   gUefiRiscVPlatformPkgTokenSpaceGuid.PcdBootHartId|0

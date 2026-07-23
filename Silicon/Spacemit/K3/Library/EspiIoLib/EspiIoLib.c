@@ -15,14 +15,188 @@
  *  SPDX-License-Identifier: BSD-2-Clause-Patent
  **/
 
-#include <Base.h>
+#include <Uefi.h>
 #include <Library/BaseLib.h>
 #include <Library/DebugLib.h>
 #include <Library/PcdLib.h>
+#include <Library/UefiBootServicesTableLib.h>
+#include <Protocol/Espi.h>
+
+//
+// Must match EspiDxe.h — used only on the bare-MMIO fallback path.
+//
+#define ESPI_SLAVE0_INT_STS  0x70
+#define ESPI_RESPONSE_INT    (BIT6 | BIT5 | BIT4)
+
+#define KBC_DATA_PORT        0x60
+#define KBC_CMD_PORT         0x64
+#define KBC_STS_OBF          BIT0
+#define KBC_STS_IBF          BIT1
+#define KBC_REINIT_POLL_MAX  50000
+
+STATIC SPACEMIT_K3_ESPI_PROTOCOL  *mEspi = NULL;
+
+/**
+  Cache the eSPI protocol. Retry LocateProtocol until it succeeds so an early
+  probe before EspiDxe has finished does not permanently disable the path.
+**/
+STATIC
+SPACEMIT_K3_ESPI_PROTOCOL *
+EspiIoGetProtocol (
+  VOID
+  )
+{
+  EFI_STATUS  Status;
+
+  if (mEspi != NULL) {
+    return mEspi;
+  }
+
+  if (gBS == NULL) {
+    return NULL;
+  }
+
+  Status = gBS->LocateProtocol (
+                  &gSpacemitK3EspiProtocolGuid,
+                  NULL,
+                  (VOID **)&mEspi
+                  );
+  if (EFI_ERROR (Status)) {
+    mEspi = NULL;
+    return NULL;
+  }
+
+  return mEspi;
+}
+
+STATIC
+VOID
+EspiClearResponseErrorsMmio (
+  VOID
+  )
+{
+  UINTN  StsAddr;
+
+  StsAddr = (UINTN)PcdGet64 (PcdEspiRegBase) + ESPI_SLAVE0_INT_STS;
+  MemoryFence ();
+  *(volatile UINT32 *)StsAddr = ESPI_RESPONSE_INT;
+  MemoryFence ();
+}
 
 /* ------------------------------------------------------------------ */
 /*  I/O port access — mapped to eSPI MEM1 I/O window                  */
 /* ------------------------------------------------------------------ */
+
+STATIC
+UINT8
+EspiIoRead8Once (
+  IN UINTN  Port
+  )
+{
+  SPACEMIT_K3_ESPI_PROTOCOL  *Espi;
+  UINT8                      Val;
+  EFI_STATUS                 Status;
+
+  Espi = EspiIoGetProtocol ();
+  if (Espi != NULL) {
+    Status = Espi->IoRead8 (Espi, (UINT16)Port, &Val);
+    if (!EFI_ERROR (Status)) {
+      return Val;
+    }
+  }
+
+  //
+  // Fallback: bare MEM1 window with INT_STS clear (same as IoRead8 in EspiDxe).
+  //
+  EspiClearResponseErrorsMmio ();
+  MemoryFence ();
+  Val = *(volatile UINT8 *)(UINTN)(PcdGet64 (PcdEspiIoBaseAddress) + (UINT16)Port);
+  MemoryFence ();
+  return Val;
+}
+
+STATIC
+VOID
+EspiIoWrite8Once (
+  IN UINTN  Port,
+  IN UINT8  Value
+  )
+{
+  SPACEMIT_K3_ESPI_PROTOCOL  *Espi;
+  EFI_STATUS                 Status;
+
+  Espi = EspiIoGetProtocol ();
+  if (Espi != NULL) {
+    Status = Espi->IoWrite8 (Espi, (UINT16)Port, Value);
+    if (!EFI_ERROR (Status)) {
+      return;
+    }
+  }
+
+  EspiClearResponseErrorsMmio ();
+  MemoryFence ();
+  *(volatile UINT8 *)(UINTN)(PcdGet64 (PcdEspiIoBaseAddress) + (UINT16)Port) = Value;
+  MemoryFence ();
+}
+
+/**
+  After Espi Recover the 8042 endpoint may need AA self-test + CCB again.
+  Best-effort; failures are silent (caller will re-read port status).
+**/
+STATIC
+VOID
+EspiIoReinit8042 (
+  IN SPACEMIT_K3_ESPI_PROTOCOL  *Espi
+  )
+{
+  UINT8       Sts;
+  UINT8       Rsp;
+  UINTN       Waited;
+  EFI_STATUS  Status;
+
+  Status = Espi->IoRead8 (Espi, KBC_CMD_PORT, &Sts);
+  if (!EFI_ERROR (Status) && ((Sts & KBC_STS_OBF) != 0)) {
+    Espi->IoRead8 (Espi, KBC_DATA_PORT, &Rsp);
+  }
+
+  for (Waited = 0; Waited < KBC_REINIT_POLL_MAX; Waited++) {
+    Status = Espi->IoRead8 (Espi, KBC_CMD_PORT, &Sts);
+    if (EFI_ERROR (Status) || (Sts == 0xFF) || ((Sts & KBC_STS_IBF) == 0)) {
+      break;
+    }
+  }
+
+  Espi->IoWrite8 (Espi, KBC_CMD_PORT, 0xAA);
+  Rsp = 0;
+  for (Waited = 0; Waited < KBC_REINIT_POLL_MAX; Waited++) {
+    Status = Espi->IoRead8 (Espi, KBC_CMD_PORT, &Sts);
+    if (!EFI_ERROR (Status) && ((Sts & KBC_STS_OBF) != 0)) {
+      Espi->IoRead8 (Espi, KBC_DATA_PORT, &Rsp);
+      break;
+    }
+  }
+
+  if (Rsp != 0x55) {
+    return;
+  }
+
+  for (Waited = 0; Waited < KBC_REINIT_POLL_MAX; Waited++) {
+    Status = Espi->IoRead8 (Espi, KBC_CMD_PORT, &Sts);
+    if (!EFI_ERROR (Status) && ((Sts & KBC_STS_IBF) == 0)) {
+      break;
+    }
+  }
+
+  Espi->IoWrite8 (Espi, KBC_CMD_PORT, 0x60);
+  for (Waited = 0; Waited < KBC_REINIT_POLL_MAX; Waited++) {
+    Status = Espi->IoRead8 (Espi, KBC_CMD_PORT, &Sts);
+    if (!EFI_ERROR (Status) && ((Sts & KBC_STS_IBF) == 0)) {
+      break;
+    }
+  }
+
+  Espi->IoWrite8 (Espi, KBC_DATA_PORT, 0x67);
+}
 
 UINT8
 EFIAPI
@@ -30,11 +204,27 @@ IoRead8 (
   IN UINTN  Port
   )
 {
-  UINT8  Val;
+  SPACEMIT_K3_ESPI_PROTOCOL  *Espi;
+  UINT8                      Val;
+  EFI_STATUS                 Status;
 
-  MemoryFence ();
-  Val = *(volatile UINT8 *)(UINTN)(PcdGet64 (PcdEspiIoBaseAddress) + (UINT16)Port);
-  MemoryFence ();
+  Val = EspiIoRead8Once (Port);
+
+  //
+  // After long DXE work the eSPI link can go stale (NO_RSP / 0xFF) even though
+  // EspiSio preflight succeeded earlier. Recover once and retry KBC ports.
+  //
+  if ((Val == 0xFF) && ((Port == KBC_DATA_PORT) || (Port == KBC_CMD_PORT))) {
+    Espi = EspiIoGetProtocol ();
+    if ((Espi != NULL) && (Espi->Recover != NULL)) {
+      Status = Espi->Recover (Espi);
+      if (!EFI_ERROR (Status)) {
+        EspiIoReinit8042 (Espi);
+        Val = EspiIoRead8Once (Port);
+      }
+    }
+  }
+
   return Val;
 }
 
@@ -45,9 +235,7 @@ IoWrite8 (
   IN UINT8  Value
   )
 {
-  MemoryFence ();
-  *(volatile UINT8 *)(UINTN)(PcdGet64 (PcdEspiIoBaseAddress) + (UINT16)Port) = Value;
-  MemoryFence ();
+  EspiIoWrite8Once (Port, Value);
   return Value;
 }
 

@@ -23,19 +23,22 @@
 [Packages]
   MdePkg/MdePkg.dec
   MdeModulePkg/MdeModulePkg.dec
+  Silicon/Spacemit/K3/K3.dec
 
 [LibraryClasses]
   DebugLib
   DevicePathLib
+  TimerLib
   UefiBootServicesTableLib
   UefiDriverEntryPoint
 
 [Protocols]
   gEfiSioProtocolGuid           ## PRODUCES
   gEfiDevicePathProtocolGuid    ## PRODUCES
+  gSpacemitK3EspiProtocolGuid   ## CONSUMES
 
 [Guids]
   gEfiConsoleInDeviceGuid       ## PRODUCES
 
 [Depex]
-  TRUE
+  gSpacemitK3EspiProtocolGuid

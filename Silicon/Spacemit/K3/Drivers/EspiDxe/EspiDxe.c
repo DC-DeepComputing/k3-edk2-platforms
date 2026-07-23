@@ -682,6 +682,12 @@ EspiProtoIoWrite8 (
     return EFI_INVALID_PARAMETER;
   }
 
+  //
+  // Same as IoRead8: clear latched response errors so a prior NO_RSP does not
+  // block the next non-posted write cycle on the peripheral channel.
+  //
+  EspiWriteReg (Espi, ESPI_SLAVE0_INT_STS, ESPI_RESPONSE_INT);
+
   MmioWrite8 (Espi->IoBase + Port, Value);
   return EFI_SUCCESS;
 }

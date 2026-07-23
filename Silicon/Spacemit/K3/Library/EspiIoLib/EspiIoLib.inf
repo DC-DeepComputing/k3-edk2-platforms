@@ -14,9 +14,9 @@
   INF_VERSION    = 0x00010006
   BASE_NAME      = EspiIoLib
   FILE_GUID      = 3F7A82C1-9D4E-4B05-A638-D21E7C5F904B
-  MODULE_TYPE    = BASE
+  MODULE_TYPE    = DXE_DRIVER
   VERSION_STRING = 1.0
-  LIBRARY_CLASS  = IoLib
+  LIBRARY_CLASS  = IoLib|DXE_DRIVER DXE_RUNTIME_DRIVER UEFI_DRIVER UEFI_APPLICATION
 
 [Sources]
   EspiIoLib.c
@@ -29,6 +29,11 @@
   BaseLib
   DebugLib
   PcdLib
+  UefiBootServicesTableLib
+
+[Protocols]
+  gSpacemitK3EspiProtocolGuid    ## CONSUMES
 
 [Pcd]
   gSpacemitK3TokenSpaceGuid.PcdEspiIoBaseAddress
+  gSpacemitK3TokenSpaceGuid.PcdEspiRegBase

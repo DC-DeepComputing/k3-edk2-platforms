@@ -19,9 +19,35 @@
 #include <IndustryStandard/Acpi.h>
 #include <Library/DebugLib.h>
 #include <Library/DevicePathLib.h>
+#include <Library/TimerLib.h>
 #include <Library/UefiBootServicesTableLib.h>
 #include <Protocol/DevicePath.h>
+#include <Protocol/Espi.h>
 #include <Protocol/SuperIo.h>
+
+//
+// 8042 KBC ports inside the eSPI I/O window (manufacturer path).
+//
+#define KBC_DATA_PORT  0x60
+#define KBC_CMD_PORT   0x64
+
+#define KBC_STS_OBF  BIT0
+#define KBC_STS_IBF  BIT1
+
+#define KBC_CMD_SELF_TEST  0xAA
+#define KBC_CMD_WRITE_CCB  0x60
+#define KBC_CMD_READ_CCB   0x20
+#define KBC_SELF_TEST_OK   0x55
+//
+// Command byte: translation on, aux disabled, kbd enabled, system flag,
+// kbd+aux IRQ enable (matches Ps2Keyboard InitKeyboard write of 0x67).
+//
+#define KBC_CCB_VALUE  0x67
+
+#define KBC_HANDSHAKE_TIMEOUT_US  500000
+#define KBC_POLL_STEP_US          10
+#define ESPI_LINK_WAIT_US         2000000
+#define ESPI_LINK_POLL_US         1000
 
 //
 // Minimal ACPI device path for a standard PS/2 keyboard controller
@@ -130,6 +156,214 @@ STATIC EFI_SIO_PROTOCOL  mSioProtocol = {
 };
 
 /* ------------------------------------------------------------------ */
+/*  8042 preflight over eSPI protocol                                   */
+/* ------------------------------------------------------------------ */
+
+STATIC
+EFI_STATUS
+KbcWaitIbfClear (
+  IN SPACEMIT_K3_ESPI_PROTOCOL  *Espi
+  )
+{
+  UINTN       Waited;
+  UINT8       Sts;
+  EFI_STATUS  Status;
+
+  for (Waited = 0; Waited < KBC_HANDSHAKE_TIMEOUT_US; Waited += KBC_POLL_STEP_US) {
+    Status = Espi->IoRead8 (Espi, KBC_CMD_PORT, &Sts);
+    if (EFI_ERROR (Status)) {
+      return Status;
+    }
+
+    if (Sts == 0xFF) {
+      return EFI_NO_RESPONSE;
+    }
+
+    if ((Sts & KBC_STS_IBF) == 0) {
+      return EFI_SUCCESS;
+    }
+
+    MicroSecondDelay (KBC_POLL_STEP_US);
+  }
+
+  return EFI_TIMEOUT;
+}
+
+STATIC
+EFI_STATUS
+KbcWaitObfSet (
+  IN  SPACEMIT_K3_ESPI_PROTOCOL  *Espi,
+  OUT UINT8                      *Data
+  )
+{
+  UINTN       Waited;
+  UINT8       Sts;
+  EFI_STATUS  Status;
+
+  for (Waited = 0; Waited < KBC_HANDSHAKE_TIMEOUT_US; Waited += KBC_POLL_STEP_US) {
+    Status = Espi->IoRead8 (Espi, KBC_CMD_PORT, &Sts);
+    if (EFI_ERROR (Status)) {
+      return Status;
+    }
+
+    if (Sts == 0xFF) {
+      return EFI_NO_RESPONSE;
+    }
+
+    if ((Sts & KBC_STS_OBF) != 0) {
+      return Espi->IoRead8 (Espi, KBC_DATA_PORT, Data);
+    }
+
+    MicroSecondDelay (KBC_POLL_STEP_US);
+  }
+
+  return EFI_TIMEOUT;
+}
+
+STATIC
+EFI_STATUS
+KbcWriteCmd (
+  IN SPACEMIT_K3_ESPI_PROTOCOL  *Espi,
+  IN UINT8                      Cmd
+  )
+{
+  EFI_STATUS  Status;
+
+  Status = KbcWaitIbfClear (Espi);
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
+
+  return Espi->IoWrite8 (Espi, KBC_CMD_PORT, Cmd);
+}
+
+STATIC
+EFI_STATUS
+KbcWriteData (
+  IN SPACEMIT_K3_ESPI_PROTOCOL  *Espi,
+  IN UINT8                      Data
+  )
+{
+  EFI_STATUS  Status;
+
+  Status = KbcWaitIbfClear (Espi);
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
+
+  return Espi->IoWrite8 (Espi, KBC_DATA_PORT, Data);
+}
+
+/**
+  Ensure eSPI link is ready; attempt one Recover() if still master-only.
+**/
+STATIC
+EFI_STATUS
+EspiWaitLinkReady (
+  IN SPACEMIT_K3_ESPI_PROTOCOL  *Espi
+  )
+{
+  UINTN       Waited;
+  EFI_STATUS  Status;
+
+  if (Espi->LinkReady (Espi)) {
+    return EFI_SUCCESS;
+  }
+
+  Status = Espi->Recover (Espi);
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: Recover failed: %r\n", __func__, Status));
+  }
+
+  for (Waited = 0; Waited < ESPI_LINK_WAIT_US; Waited += ESPI_LINK_POLL_US) {
+    if (Espi->LinkReady (Espi)) {
+      return EFI_SUCCESS;
+    }
+
+    MicroSecondDelay (ESPI_LINK_POLL_US);
+  }
+
+  return EFI_NOT_READY;
+}
+
+/**
+  Manufacturer 8042 bring-up: self-test + command byte, via protocol I/O.
+
+  Hard gate before advertising PNP0303 so Ps2KeyboardDxe never binds a
+  non-responsive KBC (C4D1 / EFI_P_EC_NOT_DETECTED).
+**/
+STATIC
+EFI_STATUS
+KbcPreflight8042 (
+  IN SPACEMIT_K3_ESPI_PROTOCOL  *Espi
+  )
+{
+  EFI_STATUS  Status;
+  UINT8       Sts;
+  UINT8       Rsp;
+  UINT8       Ccb;
+
+  Status = Espi->IoRead8 (Espi, KBC_CMD_PORT, &Sts);
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
+
+  if (Sts == 0xFF) {
+    return EFI_NO_RESPONSE;
+  }
+
+  //
+  // Drain any residual OBF data so self-test response is clean.
+  //
+  if ((Sts & KBC_STS_OBF) != 0) {
+    Espi->IoRead8 (Espi, KBC_DATA_PORT, &Rsp);
+  }
+
+  Status = KbcWriteCmd (Espi, KBC_CMD_SELF_TEST);
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
+
+  Status = KbcWaitObfSet (Espi, &Rsp);
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
+
+  if (Rsp != KBC_SELF_TEST_OK) {
+    return EFI_DEVICE_ERROR;
+  }
+
+  Status = KbcWriteCmd (Espi, KBC_CMD_WRITE_CCB);
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
+
+  Status = KbcWriteData (Espi, KBC_CCB_VALUE);
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
+
+  //
+  // Read back command byte (integrity check; required for hard success).
+  //
+  Status = KbcWriteCmd (Espi, KBC_CMD_READ_CCB);
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
+
+  Status = KbcWaitObfSet (Espi, &Ccb);
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
+
+  if (Ccb != KBC_CCB_VALUE) {
+    return EFI_DEVICE_ERROR;
+  }
+
+  return EFI_SUCCESS;
+}
+
+/* ------------------------------------------------------------------ */
 /*  Driver entry point                                                  */
 /* ------------------------------------------------------------------ */
 
@@ -140,8 +374,54 @@ EspiSioDxeEntryPoint (
   IN EFI_SYSTEM_TABLE  *SystemTable
   )
 {
-  EFI_STATUS  Status;
-  EFI_HANDLE  Handle;
+  EFI_STATUS                 Status;
+  EFI_HANDLE                 Handle;
+  SPACEMIT_K3_ESPI_PROTOCOL  *Espi;
+
+  Status = gBS->LocateProtocol (
+                  &gSpacemitK3EspiProtocolGuid,
+                  NULL,
+                  (VOID **)&Espi
+                  );
+  if (EFI_ERROR (Status)) {
+    DEBUG ((
+      DEBUG_ERROR,
+      "%a: LocateProtocol failed: %r\n",
+      __func__,
+      Status
+      ));
+    return Status;
+  }
+
+  Status = EspiWaitLinkReady (Espi);
+  if (EFI_ERROR (Status)) {
+    //
+    // Hard gate: do not advertise PNP0303 without a negotiated eSPI link.
+    // Installing SIO here only produces C4D1 / false ConIn.
+    //
+    DEBUG ((
+      DEBUG_ERROR,
+      "%a: eSPI link not ready, skip PNP0303: %r\n",
+      __func__,
+      Status
+      ));
+    return EFI_SUCCESS;
+  }
+
+  Status = KbcPreflight8042 (Espi);
+  if (EFI_ERROR (Status)) {
+    //
+    // Hard gate: manufacturer 8042 must answer 0xAA->0x55 and accept CCB
+    // before Ps2Keyboard is allowed to bind.
+    //
+    DEBUG ((
+      DEBUG_ERROR,
+      "%a: 8042 preflight failed, skip PNP0303: %r\n",
+      __func__,
+      Status
+      ));
+    return EFI_SUCCESS;
+  }
 
   Handle = NULL;
   Status = gBS->InstallMultipleProtocolInterfaces (
