@@ -177,6 +177,11 @@ EspiIoReinit8042 (
   }
 
   if (Rsp != 0x55) {
+    DEBUG ((
+      DEBUG_ERROR,
+      "ESPI_IOLIB: reinit8042 AA rsp=0x%02x (want 0x55)\n",
+      Rsp
+      ));
     return;
   }
 
@@ -218,9 +223,22 @@ IoRead8 (
     Espi = EspiIoGetProtocol ();
     if ((Espi != NULL) && (Espi->Recover != NULL)) {
       Status = Espi->Recover (Espi);
+      DEBUG ((
+        DEBUG_ERROR,
+        "ESPI_IOLIB: Recover after 0xFF on port=0x%x: %r\n",
+        (UINT32)Port,
+        Status
+        ));
       if (!EFI_ERROR (Status)) {
         EspiIoReinit8042 (Espi);
         Val = EspiIoRead8Once (Port);
+        if (Val == 0xFF) {
+          DEBUG ((
+            DEBUG_ERROR,
+            "ESPI_IOLIB: port=0x%x still 0xFF after Recover/reinit\n",
+            (UINT32)Port
+            ));
+        }
       }
     }
   }

@@ -305,10 +305,16 @@ KbcPreflight8042 (
 
   Status = Espi->IoRead8 (Espi, KBC_CMD_PORT, &Sts);
   if (EFI_ERROR (Status)) {
+    DEBUG ((
+      DEBUG_ERROR,
+      "ESPI_SIO: 8042 status read failed: %r\n",
+      Status
+      ));
     return Status;
   }
 
   if (Sts == 0xFF) {
+    DEBUG ((DEBUG_ERROR, "ESPI_SIO: 8042 status floating (0xFF)\n"));
     return EFI_NO_RESPONSE;
   }
 
@@ -321,25 +327,34 @@ KbcPreflight8042 (
 
   Status = KbcWriteCmd (Espi, KBC_CMD_SELF_TEST);
   if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "ESPI_SIO: 8042 AA write failed: %r\n", Status));
     return Status;
   }
 
   Status = KbcWaitObfSet (Espi, &Rsp);
   if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "ESPI_SIO: 8042 AA response wait failed: %r\n", Status));
     return Status;
   }
 
   if (Rsp != KBC_SELF_TEST_OK) {
+    DEBUG ((
+      DEBUG_ERROR,
+      "ESPI_SIO: 8042 self-test failed rsp=0x%02x (want 0x55)\n",
+      Rsp
+      ));
     return EFI_DEVICE_ERROR;
   }
 
   Status = KbcWriteCmd (Espi, KBC_CMD_WRITE_CCB);
   if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "ESPI_SIO: 8042 CCB cmd write failed: %r\n", Status));
     return Status;
   }
 
   Status = KbcWriteData (Espi, KBC_CCB_VALUE);
   if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "ESPI_SIO: 8042 CCB data write failed: %r\n", Status));
     return Status;
   }
 
@@ -348,18 +363,26 @@ KbcPreflight8042 (
   //
   Status = KbcWriteCmd (Espi, KBC_CMD_READ_CCB);
   if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "ESPI_SIO: 8042 CCB read-cmd failed: %r\n", Status));
     return Status;
   }
 
   Status = KbcWaitObfSet (Espi, &Ccb);
   if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "ESPI_SIO: 8042 CCB read-data failed: %r\n", Status));
     return Status;
   }
 
   if (Ccb != KBC_CCB_VALUE) {
+    DEBUG ((
+      DEBUG_ERROR,
+      "ESPI_SIO: 8042 CCB mismatch read=0x%02x (want 0x67)\n",
+      Ccb
+      ));
     return EFI_DEVICE_ERROR;
   }
 
+  DEBUG ((DEBUG_ERROR, "ESPI_SIO: 8042 preflight OK (AA=0x55 CCB=0x67)\n"));
   return EFI_SUCCESS;
 }
 
@@ -386,8 +409,7 @@ EspiSioDxeEntryPoint (
   if (EFI_ERROR (Status)) {
     DEBUG ((
       DEBUG_ERROR,
-      "%a: LocateProtocol failed: %r\n",
-      __func__,
+      "ESPI_SIO: LocateProtocol(Espi) failed: %r\n",
       Status
       ));
     return Status;
@@ -401,8 +423,7 @@ EspiSioDxeEntryPoint (
     //
     DEBUG ((
       DEBUG_ERROR,
-      "%a: eSPI link not ready, skip PNP0303: %r\n",
-      __func__,
+      "ESPI_SIO: eSPI link not ready, skip PNP0303: %r\n",
       Status
       ));
     return EFI_SUCCESS;
@@ -416,8 +437,7 @@ EspiSioDxeEntryPoint (
     //
     DEBUG ((
       DEBUG_ERROR,
-      "%a: 8042 preflight failed, skip PNP0303: %r\n",
-      __func__,
+      "ESPI_SIO: 8042 preflight failed, skip PNP0303: %r\n",
       Status
       ));
     return EFI_SUCCESS;
@@ -437,11 +457,12 @@ EspiSioDxeEntryPoint (
   if (EFI_ERROR (Status)) {
     DEBUG ((
       DEBUG_ERROR,
-      "%a: InstallMultipleProtocolInterfaces failed: %r\n",
-      __func__,
+      "ESPI_SIO: InstallMultipleProtocolInterfaces failed: %r\n",
       Status
       ));
+    return Status;
   }
 
-  return Status;
+  DEBUG ((DEBUG_ERROR, "ESPI_SIO: PNP0303 installed (8042 ready)\n"));
+  return EFI_SUCCESS;
 }
