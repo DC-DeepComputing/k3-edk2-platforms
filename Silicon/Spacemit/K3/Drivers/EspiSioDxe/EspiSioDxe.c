@@ -68,7 +68,7 @@ STATIC KBC_DEVICE_PATH  mKbcDevicePath = {
       ACPI_DP,
       { sizeof (ACPI_HID_DEVICE_PATH),     0 }
     },
-    EISA_PNP_ID (0x303), // PNP0303 — standard 8042 PS/2 KBC
+    EISA_PNP_ID (0x303), // PNP0303 - standard 8042 PS/2 KBC
     0                    // UID 0
   },
   {

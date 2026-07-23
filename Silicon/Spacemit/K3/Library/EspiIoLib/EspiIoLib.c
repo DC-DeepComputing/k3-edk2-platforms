@@ -23,7 +23,7 @@
 #include <Protocol/Espi.h>
 
 //
-// Must match EspiDxe.h — used only on the bare-MMIO fallback path.
+// Must match EspiDxe.h - used only on the bare-MMIO fallback path.
 //
 #define ESPI_SLAVE0_INT_STS  0x70
 #define ESPI_RESPONSE_INT    (BIT6 | BIT5 | BIT4)
@@ -84,7 +84,7 @@ EspiClearResponseErrorsMmio (
 }
 
 /* ------------------------------------------------------------------ */
-/*  I/O port access — mapped to eSPI MEM1 I/O window                  */
+/*  I/O port access - mapped to eSPI MEM1 I/O window                  */
 /* ------------------------------------------------------------------ */
 
 STATIC
@@ -240,7 +240,7 @@ IoWrite8 (
 }
 
 /* ------------------------------------------------------------------ */
-/*  Wider I/O port access — not used on K3, ASSERT if called          */
+/*  Wider I/O port access - not used on K3, ASSERT if called          */
 /* ------------------------------------------------------------------ */
 
 UINT16
@@ -307,7 +307,7 @@ IoWrite64 (
 }
 
 /* ------------------------------------------------------------------ */
-/*  MMIO access — direct volatile pointer access                       */
+/*  MMIO access - direct volatile pointer access                       */
 /* ------------------------------------------------------------------ */
 
 UINT8
@@ -425,7 +425,7 @@ MmioWrite64 (
 }
 
 /* ------------------------------------------------------------------ */
-/*  FIFO I/O port access — not used on K3, ASSERT if called           */
+/*  FIFO I/O port access - not used on K3, ASSERT if called           */
 /* ------------------------------------------------------------------ */
 
 VOID
