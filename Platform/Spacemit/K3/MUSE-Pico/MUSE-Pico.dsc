@@ -115,6 +115,7 @@
 !endif
 
 [PcdsDynamicDefault.common.DEFAULT]
+  gSpacemitK3TokenSpaceGuid.PcdEspiModeEnable|FALSE
   # pico-itx / deb1: activate GMAC0 only (bit 0)
   gSpacemitK3TokenSpaceGuid.PcdGmacUseMask|0x01
   # pico-itx / deb1: enable controllers 0,3,4 (PortA + PortD + USB2)
@@ -159,6 +160,7 @@
   gSpacemitK3TokenSpaceGuid.PcdCtf2301Enable|TRUE
 
 [PcdsDynamicDefault.common.FML13V05]
+  gSpacemitK3TokenSpaceGuid.PcdEspiModeEnable|TRUE
   # FML13V05 (DeepComputing laptop) hardware configuration
   # no wired ethernet port on this board
   gSpacemitK3TokenSpaceGuid.PcdGmacUseMask|0x00
@@ -200,9 +202,11 @@
   gSpacemitTokenSpaceGuid.PcdEmmcIsEnabled|TRUE
 
 [PcdsFeatureFlag.common]
+  gEfiMdeModulePkgTokenSpaceGuid.PcdPs2KbdExtendedVerification|FALSE
   gSpacemitTokenSpaceGuid.PcdEscEnterBootMenu|FALSE
 
 [PcdsFixedAtBuild.common]
+  gEfiMdeModulePkgTokenSpaceGuid.PcdFastPS2Detection|TRUE
   # Definition of RISC-V Hart
   gUefiRiscVPlatformPkgTokenSpaceGuid.PcdHartCount|16
   gUefiRiscVPlatformPkgTokenSpaceGuid.PcdBootHartId|0
@@ -691,6 +695,12 @@
   # system hardware module
   Silicon/Spacemit/K3/Drivers/ClockDxe/ClockDxe.inf
   Silicon/Spacemit/K3/Drivers/PinCtrlDxe/PinCtrlDxe.inf
+  Silicon/Spacemit/K3/Drivers/EspiDxe/EspiDxe.inf
+  Silicon/Spacemit/K3/Drivers/EspiSioDxe/EspiSioDxe.inf
+  MdeModulePkg/Bus/Isa/Ps2KeyboardDxe/Ps2KeyboardDxe.inf {
+    <LibraryClasses>
+      IoLib|Silicon/Spacemit/K3/Library/EspiIoLib/EspiIoLib.inf
+  }
 
   #
   # Firmware Volume Block service

@@ -12,9 +12,13 @@
   PACKAGE_GUID                   = 18052e0e-d0c3-4833-93b6-0b4910f063c4
   PACKAGE_VERSION                = 1.0
 
+[Includes]
+  Include
+
 [Protocols]
   ## Protocol published by SkuSelectDxe to signal SKU selection is complete
   gSpacemitK3SkuSelectDoneProtocolGuid = { 0x6f78abc7, 0x7ab2, 0x4ff0, { 0xa4, 0x2e, 0x1a, 0xdf, 0x93, 0x0f, 0x6b, 0xe3 }}
+  gSpacemitK3EspiProtocolGuid = {0x9e8a4f21, 0x3b6c, 0x4d0a, {0xa1, 0x77, 0x2c, 0x55, 0x6d, 0x9b, 0xe3, 0x14}}
 
 [Guids]
   gSpacemitK3TokenSpaceGuid = {0xc8002e18, 0x445b, 0x4707, {0x97, 0x31, 0x44, 0xb4, 0xd8, 0x26, 0x32, 0xde}}
@@ -28,6 +32,17 @@
   gSpacemitK3TokenSpaceGuid.PcdSpacemitApbcAsfarRegBase|0x0|UINT64|0x00000006
   gSpacemitK3TokenSpaceGuid.PcdSpacemitCIURegBase|0x0|UINT64|0x00000007
   gSpacemitK3TokenSpaceGuid.PcdSpacemitWDTRegBase|0x0|UINT64|0x00000008
+
+  # eSPI controller [TokenNumbers: 0x0000A000 - 0x0000A0ff]
+  gSpacemitK3TokenSpaceGuid.PcdEspiRegBase|0xcac8c000|UINT64|0x0000A002
+  gSpacemitK3TokenSpaceGuid.PcdEspiIoBaseAddress|0x86000000|UINT64|0x0000A003
+  gSpacemitK3TokenSpaceGuid.PcdEspiIoSize|0x2000000|UINT64|0x0000A004
+  gSpacemitK3TokenSpaceGuid.PcdEspiShmBaseAddress|0x84000000|UINT64|0x0000A005
+  gSpacemitK3TokenSpaceGuid.PcdEspiShmSize|0x2000000|UINT64|0x0000A006
+  gSpacemitK3TokenSpaceGuid.PcdEspiOpFreqMhz|20|UINT32|0x0000A007
+  gSpacemitK3TokenSpaceGuid.PcdEspiWatchdogTimeout|0xFFFF|UINT32|0x0000A008
+  # Bitmask of channels to enable: BIT0=Peripheral, BIT1=VWire, BIT2=OOB, BIT3=Flash
+  gSpacemitK3TokenSpaceGuid.PcdEspiChannelMask|0xF|UINT8|0x0000A009
 
   # GPIO Controller Configuration
   gSpacemitK3TokenSpaceGuid.PcdGpioControllerBase|0|UINT64|0x00001001
@@ -111,6 +126,9 @@
   gSpacemitK3TokenSpaceGuid.PcdSpacemitEfuseBankBase|0x0|UINT64|0x00009001
 
 [PcdsDynamic]
+  # Enable the eSPI keyboard only for boards with the 8042 controller.
+  gSpacemitK3TokenSpaceGuid.PcdEspiModeEnable|FALSE|BOOLEAN|0x0000A001
+
   # Per-board GMAC activation bitmask (bit N = controller index N active).
   gSpacemitK3TokenSpaceGuid.PcdGmacUseMask|0xFF|UINT8|0x30010001
 
